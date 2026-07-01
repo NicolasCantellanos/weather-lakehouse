@@ -1,0 +1,3 @@
+# Copiar a terraform.tfvars y ajustar si hace falta.
+project    = "weather-lakehouse"
+aws_region = "us-east-1"

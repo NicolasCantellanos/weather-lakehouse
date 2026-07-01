@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  python-tests:
+    name: Lint y tests de Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependencias
+        run: pip install -r requirements-dev.txt
+
+      - name: Ruff (lint)
+        run: ruff check .
+
+      - name: Pytest
+        run: pytest
+
+  terraform:
+    name: Terraform fmt, validate y plan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Formato
+        run: terraform fmt -check -recursive
+
+      - name: Init (sin backend)
+        run: terraform init -backend=false
+
+      - name: Validate
+        run: terraform validate
+
+      # El plan real necesita credenciales de AWS. Solo corre en PRs y si el
+      # repo tiene configurados los secrets AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY.
+      - name: Plan
+        if: github.event_name == 'pull_request' && env.AWS_ACCESS_KEY_ID != ''
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -no-color
